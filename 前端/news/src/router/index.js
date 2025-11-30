@@ -3,6 +3,18 @@ import Router from 'vue-router'
 
 Vue.use(Router)
 
+// 保存原始的 push 方法
+const originalPush = Router.prototype.push
+Router.prototype.push = function push(location) {
+    return originalPush.call(this, location).catch(err => {
+        if (err.name !== 'NavigationDuplicated') {
+            // 重新抛出非重复导航错误
+            throw err
+        }
+        // 忽略重复导航错误
+    })
+}
+
 const router = new Router({
     mode: 'hash',
     routes: [
@@ -61,13 +73,15 @@ const router = new Router({
     ]
 })
 
-// 路由守卫保持不变
+// 路由守卫
 router.beforeEach((to, from, next) => {
     const isAuthenticated = localStorage.getItem('token')
 
     if (to.matched.some(record => record.meta.requiresAuth)) {
         if (!isAuthenticated) {
-            next('/login')
+            // 显示自动消失的提示
+            showToast('请先登录')
+            next('/')
         } else {
             next()
         }
@@ -81,5 +95,35 @@ router.beforeEach((to, from, next) => {
         next()
     }
 })
+
+// 自动消失的提示函数
+function showToast(message, duration = 2000) {
+    const toast = document.createElement('div')
+    toast.textContent = message
+    toast.style.cssText = `
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: rgba(0, 0, 0, 0.8);
+        color: white;
+        padding: 12px 20px;
+        border-radius: 8px;
+        z-index: 9999;
+        font-size: 14px;
+        max-width: 80%;
+        text-align: center;
+    `
+    document.body.appendChild(toast)
+
+    setTimeout(() => {
+        if (document.body.contains(toast)) {
+            document.body.removeChild(toast)
+        }
+    }, duration)
+}
+
+// 全局挂载提示函数
+Vue.prototype.$toast = showToast
 
 export default router

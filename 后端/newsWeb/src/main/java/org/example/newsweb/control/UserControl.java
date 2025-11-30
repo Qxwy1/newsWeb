@@ -48,6 +48,7 @@ public class UserControl {
                 Map<String, Object> claim = new HashMap<>();
                 claim.put("email", user.getEmail());
                 claim.put("id", user.getId());
+                claim.put("username", user.getUsername());
                 String token = getToken(claim);
                 log.info("生成的token:{}",token);
                 return Result.success(token);
@@ -69,7 +70,7 @@ public class UserControl {
     public Result registryUser(@RequestBody UserDTO userDTO){
         log.info("用户注册：{}", userDTO);
         String mailNumber = stringRedisTemplate.opsForValue().get("MailNumber");
-        if(mailNumber == null){
+        if(mailNumber.isEmpty()){
             return Result.error("验证码过期");
         }
         User user = new User();

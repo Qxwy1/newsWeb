@@ -1,224 +1,226 @@
 <template>
-  <div class="user-articles">
+  <div class="edit-article">
     <div class="page-header">
-      <h1>我的发布</h1>
-      <p>这里展示您发表的所有文章，您可以编辑或删除自己的文章</p>
+      <h1>编辑文章</h1>
+      <p>修改您的文章内容</p>
     </div>
 
-    <div v-if="loading" class="loading">
-      <div class="spinner"></div>
-      <p>加载中...</p>
-    </div>
-
-    <div v-else class="articles-container">
-      <div v-if="articles.length === 0" class="empty-state">
-        <div class="empty-icon">📝</div>
-        <h3>您还没有发布过文章</h3>
-        <p>快去写第一篇文章吧！</p>
-        <router-link to="/write" class="write-btn">写文章</router-link>
+    <form @submit.prevent="updateArticle" class="article-form">
+      <div class="form-group">
+        <label>文章标题:</label>
+        <input
+            v-model="form.title"
+            type="text"
+            placeholder="请输入文章标题"
+            required
+            maxlength="100"
+        >
+        <span class="char-count">{{ form.title.length }}/100</span>
       </div>
 
-      <div v-else class="articles-list">
-        <div
-            v-for="article in articles"
-            :key="article.id"
-            class="article-card"
-            @click="viewArticle(article.id)"
-        >
-          <div class="article-header">
-            <h3 class="article-title">{{ article.title }}</h3>
-            <div class="article-actions" @click.stop>
-              <button
-                  class="like-btn"
-                  :class="{ 'liked': article.isLiked }"
-                  @click="toggleLike(article)"
-                  :disabled="!isAuthenticated || likeLoading"
-              >
-                <span class="like-icon">{{ article.isLiked ? '❤️' : '🤍' }}</span>
-                {{ article.like_count || 0 }}
-                <span v-if="likeLoading" class="loading-dots">...</span>
-              </button>
-              <button @click="editArticle(article.id)" class="action-btn edit-btn">编辑</button>
-              <button @click="deleteArticle(article.id)" class="action-btn delete-btn">删除</button>
+      <div class="form-row">
+        <div class="form-group">
+          <label>文章分类:</label>
+          <select v-model="form.category" required>
+            <option value="">请选择分类</option>
+            <option value="科技">科技</option>
+            <option value="体育">体育</option>
+            <option value="娱乐">娱乐</option>
+            <option value="财经">财经</option>
+            <option value="生活">生活</option>
+            <option value="教育">教育</option>
+            <option value="健康">健康</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>封面图片:</label>
+          <div class="upload-area">
+            <input
+                type="file"
+                @change="handleImageUpload"
+                accept="image/*"
+                ref="fileInput"
+                class="file-input"
+            >
+            <div class="upload-placeholder" @click="$refs.fileInput.click()">
+              <span v-if="!form.image">📷 点击上传封面图片</span>
+              <div v-else class="image-preview">
+                <img :src="form.image" alt="封面预览">
+                <button type="button" @click.stop="removeImage" class="remove-btn">×</button>
+              </div>
             </div>
-          </div>
-
-          <div class="article-meta">
-            <span class="category">{{ article.category }}</span>
-            <span class="time">{{ formatTime(article.createdTime) }}</span>
-            <span class="status" :class="getStatusClass(article)">{{ getStatusText(article) }}</span>
-          </div>
-
-          <div class="article-content-preview">
-            {{ getSummary(article.content) }}
-          </div>
-
-          <div v-if="article.image" class="article-image-preview">
-            <img :src="article.image" :alt="article.title">
           </div>
         </div>
       </div>
-    </div>
+
+      <div class="form-group">
+        <label>文章内容:</label>
+        <textarea
+            v-model="form.content"
+            rows="15"
+            placeholder="请输入文章内容..."
+            required
+            maxlength="10000"
+        ></textarea>
+        <span class="char-count">{{ form.content.length }}/10000</span>
+      </div>
+
+      <div class="form-actions">
+        <button type="button" @click="cancel" class="cancel-btn">取消</button>
+        <button type="submit" class="submit-btn" :disabled="submitting">
+          {{ submitting ? '更新中...' : '更新文章' }}
+        </button>
+      </div>
+    </form>
   </div>
 </template>
 
 <script>
-import { newsAPI, likeAPI } from '@/api'
+import { newsAPI, uploadAPI } from '@/api'
 import { mapGetters } from 'vuex'
 
 export default {
-  name: 'UserArticles',
+  name: 'EditArticle',
   data() {
     return {
-      articles: [],
-      loading: true,
-      error: null,
-      likeLoading: false
+      form: {
+        title: '',
+        content: '',
+        category: '',
+        image: '',
+        email: '' // 添加 email 字段
+      },
+      submitting: false,
+      articleId: null
     }
   },
   computed: {
-    ...mapGetters(['isAuthenticated', 'currentUser'])
+    ...mapGetters(['currentUser', 'isAuthenticated'])
   },
   async mounted() {
-    await this.loadUserArticles()
+    this.articleId = this.$route.params.id
+
+    // 设置当前用户的 email
+    if (this.isAuthenticated && this.currentUser) {
+      this.form.email = this.currentUser.email || this.currentUser.account
+      console.log('设置用户 email:', this.form.email)
+    } else {
+      console.warn('用户未登录，无法获取 email')
+      this.$router.push('/login')
+      return
+    }
+
+    await this.loadArticle()
   },
   methods: {
-    async loadUserArticles() {
+    async loadArticle() {
       try {
-        this.loading = true
-        console.log('开始加载用户文章...')
-        const result = await newsAPI.getUserNews()
-        console.log('用户文章接口响应:', result)
-
-        if (result.code === 200) {
-          this.articles = result.data.map(article => ({
-            ...article,
-            like_count: article.like_count || 0,
-            isLiked: false
-          }))
-          console.log('用户文章加载成功:', this.articles)
-        } else {
-          this.error = result.msg || '加载失败'
-          console.error('加载用户文章失败:', this.error)
-        }
-      } catch (error) {
-        console.error('加载用户文章失败:', error)
-        this.error = error.message
-      } finally {
-        this.loading = false
-      }
-    },
-
-    async toggleLike(article) {
-      if (!this.isAuthenticated) {
-        alert('请先登录')
-        this.$router.push('/login')
-        return
-      }
-
-      this.likeLoading = true
-      try {
-        const likeData = {
-          newsId: article.id,
-          userAccount: this.currentUser.account,
-          publisherAccount: article.authorAccount || this.currentUser.account
-        }
-
-        console.log('发送点赞请求:', likeData)
-
-        const result = await likeAPI.likeOrCancel(likeData)
-        if (result.code === 200) {
-          // 根据后端返回的布尔值更新点赞状态
-          // true = 点赞成功，false = 取消点赞成功
-          const isLikedNow = result.data
-          console.log('后端返回的点赞状态:', isLikedNow)
-
-          // 更新文章点赞状态
-          article.isLiked = isLikedNow
-
-          // 更新点赞数量
-          if (isLikedNow) {
-            // 点赞成功，点赞数+1
-            article.like_count = (article.like_count || 0) + 1
-          } else {
-            // 取消点赞成功，点赞数-1，但不能小于0
-            article.like_count = Math.max(0, (article.like_count || 1) - 1)
+        const result = await newsAPI.getById(this.articleId)
+        if (result.code === 200 && result.data) {
+          this.form = {
+            ...result.data,
+            email: this.form.email // 保持当前用户的 email
           }
-
-          console.log('点赞操作成功，当前状态:', article.isLiked ? '已点赞' : '未点赞')
+          console.log('加载文章数据成功:', this.form)
         } else {
-          console.error('点赞操作失败:', result.msg)
+          alert('加载文章失败')
+          this.$router.push('/my-articles')
         }
       } catch (error) {
-        console.error('点赞操作失败:', error)
-      } finally {
-        this.likeLoading = false
+        console.error('加载文章失败:', error)
+        alert('加载失败')
+        this.$router.push('/my-articles')
       }
     },
 
-    viewArticle(id) {
-      console.log('点击文章，跳转到详情页，文章ID:', id)
-      this.$router.push(`/article/${id}`)
+    async handleImageUpload(event) {
+      const file = event.target.files[0]
+      if (file) {
+        // 检查文件类型和大小
+        if (!file.type.startsWith('image/')) {
+          alert('请上传图片文件')
+          return
+        }
+        if (file.size > 5 * 1024 * 1024) { // 5MB
+          alert('图片大小不能超过5MB')
+          return
+        }
+
+        try {
+          const result = await uploadAPI.uploadImage(file)
+          if (result.code === 200) {
+            this.form.image = result.data
+          }
+        } catch (error) {
+          alert('图片上传失败: ' + error.message)
+        }
+      }
     },
 
-    editArticle(id) {
-      console.log('编辑文章，文章ID:', id)
-      this.$router.push(`/edit/${id}`)
+    removeImage() {
+      this.form.image = ''
+      this.$refs.fileInput.value = ''
     },
 
-    async deleteArticle(id) {
-      if (!confirm('确定要删除这篇文章吗？此操作不可恢复。')) {
+    async updateArticle() {
+      if (this.submitting) return
+
+      // 表单验证
+      if (!this.form.title.trim()) {
+        alert('请输入文章标题')
+        return
+      }
+      if (!this.form.category) {
+        alert('请选择文章分类')
+        return
+      }
+      if (!this.form.content.trim()) {
+        alert('请输入文章内容')
+        return
+      }
+      if (!this.form.email) {
+        alert('用户信息异常，请重新登录')
         return
       }
 
+      this.submitting = true
+
       try {
-        console.log('删除文章，文章ID:', id)
-        const result = await newsAPI.delete(id)
+        console.log('更新文章数据:', this.form)
+
+        const result = await newsAPI.update(this.articleId, this.form)
         if (result.code === 200) {
-          alert('文章删除成功')
-          // 重新加载文章列表
-          await this.loadUserArticles()
+          alert('文章更新成功！')
+          this.$router.push('/my-articles')
         } else {
-          alert(result.msg || '删除失败')
+          alert(result.msg || '更新失败')
         }
       } catch (error) {
-        console.error('删除文章失败:', error)
-        alert('删除失败: ' + error.message)
+        console.error('更新文章失败:', error)
+        alert('更新失败: ' + error.message)
+      } finally {
+        this.submitting = false
       }
     },
 
-    formatTime(time) {
-      if (!time) return '未知时间'
-      return new Date(time).toLocaleString('zh-CN', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      })
-    },
-
-    getSummary(content) {
-      if (!content) return ''
-      return content.length > 150 ? content.substring(0, 150) + '...' : content
-    },
-
-    getStatusClass(article) {
-      // 可以根据文章状态返回不同的样式类
-      return 'published' // 默认都是已发布状态
-    },
-
-    getStatusText(article) {
-      // 可以根据文章状态返回不同的文本
-      return '已发布'
+    cancel() {
+      if (this.form.title || this.form.content) {
+        if (confirm('确定要取消吗？未保存的修改将会丢失。')) {
+          this.$router.push('/my-articles')
+        }
+      } else {
+        this.$router.push('/my-articles')
+      }
     }
   }
 }
 </script>
 
 <style scoped>
-.user-articles {
-  max-width: 1000px;
+.edit-article {
+  max-width: 900px;
   margin: 0 auto;
   padding: 0 1rem;
 }
@@ -234,7 +236,6 @@ export default {
   color: #2c3e50;
   margin-bottom: 0.5rem;
   font-size: 2.2rem;
-  font-weight: 600;
 }
 
 .page-header p {
@@ -242,265 +243,192 @@ export default {
   font-size: 1.1rem;
 }
 
-.loading {
-  text-align: center;
-  padding: 4rem 2rem;
-  color: #7f8c8d;
-}
-
-.spinner {
-  width: 40px;
-  height: 40px;
-  border: 4px solid #ecf0f1;
-  border-top: 4px solid #3498db;
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-  margin: 0 auto 1rem;
-}
-
-@keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-.empty-state {
-  text-align: center;
-  padding: 4rem 2rem;
+.article-form {
   background: white;
+  padding: 2.5rem;
   border-radius: 12px;
   box-shadow: 0 4px 6px rgba(0,0,0,0.1);
 }
 
-.empty-icon {
-  font-size: 4rem;
-  margin-bottom: 1rem;
-}
-
-.empty-state h3 {
-  color: #2c3e50;
-  margin-bottom: 1rem;
-}
-
-.empty-state p {
-  color: #7f8c8d;
+.form-group {
   margin-bottom: 2rem;
+  position: relative;
 }
 
-.write-btn {
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 0.8rem;
+  font-weight: 600;
+  color: #2c3e50;
+  font-size: 1.1rem;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: 1rem;
+  border: 2px solid #ecf0f1;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-family: inherit;
+  transition: border-color 0.3s ease;
+  background: #fafbfc;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: #3498db;
+  background: white;
+}
+
+.form-group textarea {
+  resize: vertical;
+  min-height: 300px;
+  line-height: 1.6;
+}
+
+.char-count {
+  position: absolute;
+  right: 0.5rem;
+  bottom: -1.5rem;
+  font-size: 0.8rem;
+  color: #7f8c8d;
+}
+
+.upload-area {
+  position: relative;
+}
+
+.file-input {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.upload-placeholder {
+  border: 2px dashed #bdc3c7;
+  border-radius: 8px;
+  padding: 2rem;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  background: #fafbfc;
+  min-height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.upload-placeholder:hover {
+  border-color: #3498db;
+  background: #f0f8ff;
+}
+
+.image-preview {
+  position: relative;
   display: inline-block;
+}
+
+.image-preview img {
+  max-width: 200px;
+  max-height: 150px;
+  border-radius: 6px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+
+.remove-btn {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  background: #e74c3c;
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1rem;
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid #ecf0f1;
+}
+
+.cancel-btn {
   padding: 1rem 2rem;
+  background: #95a5a6;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 0.3s;
+}
+
+.cancel-btn:hover {
+  background: #7f8c8d;
+}
+
+.submit-btn {
+  padding: 1rem 2.5rem;
   background: #3498db;
   color: white;
-  text-decoration: none;
+  border: none;
   border-radius: 8px;
+  font-size: 1.1rem;
   font-weight: 600;
-  transition: all 0.3s ease;
+  cursor: pointer;
+  transition: all 0.3s;
+  min-width: 140px;
 }
 
-.write-btn:hover {
+.submit-btn:hover:not(:disabled) {
   background: #2980b9;
   transform: translateY(-2px);
   box-shadow: 0 4px 8px rgba(52, 152, 219, 0.3);
 }
 
-.articles-list {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-}
-
-.article-card {
-  background: white;
-  padding: 2rem;
-  border-radius: 12px;
-  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-  transition: all 0.3s ease;
-  border-left: 4px solid #3498db;
-  cursor: pointer; /* 添加手型光标 */
-}
-
-.article-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 15px rgba(0,0,0,0.15);
-  border-left-color: #e74c3c; /* 悬停时改变边框颜色 */
-}
-
-.article-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: 1rem;
-  gap: 1rem;
-}
-
-.article-title {
-  margin: 0;
-  color: #2c3e50;
-  font-size: 1.4rem;
-  font-weight: 600;
-  line-height: 1.3;
-  flex: 1;
-  transition: color 0.3s ease;
-}
-
-.article-card:hover .article-title {
-  color: #3498db; /* 悬停时标题变色 */
-}
-
-.article-actions {
-  display: flex;
-  gap: 0.5rem;
-  flex-shrink: 0;
-  align-items: center;
-}
-
-.like-btn {
-  background: #f8f9fa;
-  border: 1px solid #e9ecef;
-  padding: 0.4rem 0.8rem;
-  border-radius: 20px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  display: flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.8rem;
-  position: relative;
-}
-
-.like-btn:hover:not(:disabled) {
-  background: #e9ecef;
-  transform: translateY(-1px);
-}
-
-.like-btn.liked {
-  background: #ffe6e6;
-  border-color: #ff6b6b;
-  color: #ff6b6b;
-}
-
-.like-btn:disabled {
+.submit-btn:disabled {
+  background: #bdc3c7;
   cursor: not-allowed;
-  opacity: 0.6;
-}
-
-.like-icon {
-  font-size: 0.9rem;
-}
-
-.loading-dots {
-  display: inline-block;
-  animation: pulse 1.5s infinite;
-  margin-left: 0.1rem;
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-
-.action-btn {
-  padding: 0.5rem 1rem;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.edit-btn {
-  background: #3498db;
-  color: white;
-}
-
-.edit-btn:hover {
-  background: #2980b9;
-  transform: translateY(-1px);
-}
-
-.delete-btn {
-  background: #e74c3c;
-  color: white;
-}
-
-.delete-btn:hover {
-  background: #c0392b;
-  transform: translateY(-1px);
-}
-
-.article-meta {
-  display: flex;
-  gap: 1rem;
-  margin-bottom: 1rem;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.category {
-  background: #3498db;
-  color: white;
-  padding: 0.3rem 0.8rem;
-  border-radius: 20px;
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-
-.time {
-  color: #7f8c8d;
-  font-size: 0.9rem;
-}
-
-.status {
-  padding: 0.3rem 0.8rem;
-  border-radius: 20px;
-  font-size: 0.8rem;
-  font-weight: 500;
-}
-
-.status.published {
-  background: #27ae60;
-  color: white;
-}
-
-.article-content-preview {
-  color: #555;
-  line-height: 1.6;
-  margin-bottom: 1rem;
-}
-
-.article-image-preview {
-  text-align: center;
-}
-
-.article-image-preview img {
-  max-width: 200px;
-  max-height: 150px;
-  border-radius: 8px;
-  box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+  transform: none;
+  box-shadow: none;
 }
 
 /* 响应式设计 */
 @media (max-width: 768px) {
-  .article-header {
-    flex-direction: column;
-    gap: 0.5rem;
+  .form-row {
+    grid-template-columns: 1fr;
+    gap: 1rem;
   }
 
-  .article-actions {
-    align-self: flex-end;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-  }
-
-  .article-meta {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.5rem;
-  }
-
-  .article-card {
+  .article-form {
     padding: 1.5rem;
+  }
+
+  .form-actions {
+    flex-direction: column;
+  }
+
+  .cancel-btn,
+  .submit-btn {
+    width: 100%;
   }
 }
 </style>

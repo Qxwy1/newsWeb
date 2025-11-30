@@ -12,9 +12,9 @@
           <span class="article-category">{{ article.category }}</span>
         </div>
         <div class="article-meta">
-          <span>作者: {{ article.author || '未知' }}</span>
+          <span>作者: {{ article.username || article.author || '未知' }}</span>
           <span>发布时间: {{ formatTime(article.createdTime) }}</span>
-          <span>点赞: {{ article.like_count || 0 }}</span>
+          <span>点赞: {{ article.likeCount || 0 }}</span>
         </div>
         <p class="article-summary" @click="viewArticle(article.id)">{{ getSummary(article.content) }}</p>
 
@@ -22,12 +22,12 @@
         <div class="article-actions" @click.stop>
           <button
               class="like-btn"
-              :class="{ 'liked': article.isLiked }"
+              :class="{ 'liked': article.likeOrNot }"
               @click="toggleLike(article)"
               :disabled="!isAuthenticated || likeLoading"
           >
-            <span class="like-icon">{{ article.isLiked ? '❤️' : '🤍' }}</span>
-            {{ article.isLiked ? '已点赞' : '点赞' }} ({{ article.like_count || 0 }})
+            <span class="like-icon">{{ article.likeOrNot ? '❤️' : '🤍' }}</span>
+            {{ article.likeOrNot ? '已点赞' : '点赞' }} ({{ article.likeCount || 0 }})
             <span v-if="likeLoading" class="loading-dots">...</span>
           </button>
         </div>
@@ -57,14 +57,21 @@ export default {
   methods: {
     async loadArticles() {
       try {
-        const result = await newsAPI.getAll()
+        // 如果用户已登录，传递 email 参数；如果未登录，不传递参数
+        const email = this.isAuthenticated ? (this.currentUser.email || this.currentUser.account) : ''
+        console.log('获取文章列表，用户邮箱:', email)
+
+        const result = await newsAPI.getAll(email)
         console.log('文章列表响应:', result)
+
         if (result.code === 200) {
           this.articles = result.data.map(article => ({
             ...article,
-            like_count: article.like_count || 0,
-            isLiked: false // 初始状态，需要根据用户实际点赞状态更新
+            likeCount: article.likeCount || 0, // 修改为 likeCount
+            // 使用后端返回的 likeOrNot 字段
+            likeOrNot: article.likeOrNot || false
           }))
+          console.log('文章数据:', this.articles)
         } else {
           console.error('加载文章失败:', result.msg)
         }
@@ -75,48 +82,41 @@ export default {
 
     async toggleLike(article) {
       if (!this.isAuthenticated) {
-        alert('请先登录')
-        this.$router.push('/login')
+        this.$toast('请先登录')
         return
       }
 
       this.likeLoading = true
       try {
-        // 构建点赞数据 - 使用正确的字段名匹配后端实体类
         const likeData = {
           newsId: article.id,
-          account: this.currentUser.account // 修正字段名：userAccount -> account
+          email: this.currentUser.email || this.currentUser.account
         }
 
         console.log('发送点赞请求:', likeData)
 
         const result = await likeAPI.likeOrCancel(likeData)
         if (result.code === 200) {
-          // 根据后端返回的布尔值更新点赞状态
-          // true = 点赞成功，false = 取消点赞成功
-          const isLikedNow = result.data
-          console.log('后端返回的点赞状态:', isLikedNow)
+          const operationResult = result.data
+          console.log('后端返回的操作结果:', operationResult)
 
-          // 更新文章点赞状态
-          article.isLiked = isLikedNow
-
-          // 更新点赞数量
-          if (isLikedNow) {
-            // 点赞成功，点赞数+1
-            article.like_count = (article.like_count || 0) + 1
+          // 根据后端返回的布尔值显示相应提示
+          // true: 取消点赞, false: 点赞成功
+          if (operationResult) {
+            this.$toast('取消点赞成功')
           } else {
-            // 取消点赞成功，点赞数-1，但不能小于0
-            article.like_count = Math.max(0, (article.like_count || 1) - 1)
+            this.$toast('点赞成功')
           }
 
-          console.log('点赞操作成功，当前状态:', article.isLiked ? '已点赞' : '未点赞')
+          // 重新加载文章列表，刷新点赞数和点赞状态
+          await this.loadArticles()
         } else {
           console.error('点赞操作失败:', result.msg)
-          alert('操作失败: ' + result.msg)
+          this.$toast('操作失败: ' + result.msg)
         }
       } catch (error) {
         console.error('点赞操作失败:', error)
-        alert('操作失败，请重试')
+        this.$toast('操作失败，请重试')
       } finally {
         this.likeLoading = false
       }

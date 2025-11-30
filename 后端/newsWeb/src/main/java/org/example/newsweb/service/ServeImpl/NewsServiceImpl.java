@@ -5,11 +5,15 @@ import org.example.newsweb.dto.NewsDTO;
 import org.example.newsweb.entity.News;
 import org.example.newsweb.mapper.NewsMapper;
 import org.example.newsweb.service.NewsService;
+import org.example.newsweb.util.ThreadLocalUtil;
+import org.example.newsweb.vo.NewsVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+
 @Service
 public class NewsServiceImpl implements NewsService {
 
@@ -33,7 +37,6 @@ public class NewsServiceImpl implements NewsService {
      */
     @Override
     public News getById(Long id) {
-
         return newsMapper.getById(id);
     }
 
@@ -45,17 +48,20 @@ public class NewsServiceImpl implements NewsService {
     @Override
     public Boolean InsertNew(NewsDTO newsDTO) {
         newsDTO.setCreateTime(LocalDateTime.now());
+        Map<String,Object> claim = ThreadLocalUtil.get();
+        String username =(String)claim.get("username");
+        newsDTO.setUsername(username);
         return newsMapper.InsertNew(newsDTO);
     }
 
     /**
      * 获取用户自己写的所有文章
-     * @param userId
+     * @param email
      * @return
      */
     @Override
-    public List<News> getByAccount(String userId) {
-        return newsMapper.getByAccount(userId);
+    public List<News> getByAccount(String email) {
+        return newsMapper.getByAccount(email);
     }
 
     /**
@@ -80,5 +86,10 @@ public class NewsServiceImpl implements NewsService {
         BeanUtils.copyProperties(newsDTO,news);
         news.setId(id);
         return newsMapper.updateNews(news);
+    }
+
+    @Override
+    public List<NewsVO> getAllWithLikeStatus(String email) {
+        return newsMapper.getAllWithLikeStatus(email);
     }
 }

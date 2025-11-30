@@ -3,6 +3,7 @@ package org.example.newsweb.mapper;
 import org.apache.ibatis.annotations.*;
 import org.example.newsweb.dto.NewsDTO;
 import org.example.newsweb.entity.News;
+import org.example.newsweb.vo.NewsVO;
 
 import java.util.List;
 
@@ -14,10 +15,24 @@ public interface NewsMapper {
     @Select("select * from news where id = #{id} ")
     News getById(Long id);
 
-    @Insert("insert into news(user_id,title,content,image,category,created_time) values(#{userId} ,#{title} ,#{content} ,#{image} ,#{category} ,#{createdTime} )")
+    // 查询所有新闻（包含当前用户的点赞状态）
+    @Select("SELECT n.*, " +
+            "CASE WHEN ul.email IS NOT NULL THEN TRUE ELSE FALSE END as likeOrNot " +
+            "FROM news n " +
+            "LEFT JOIN user_likes ul ON n.id = ul.news_id AND ul.email = #{email}")
+    List<NewsVO> getAllWithLikeStatus(String email);
+
+    // 根据ID查询新闻（包含当前用户的点赞状态）
+    @Select("SELECT n.*, " +
+            "CASE WHEN ul.email IS NOT NULL THEN TRUE ELSE FALSE END as likeOrNot " +
+            "FROM news n " +
+            "LEFT JOIN user_likes ul ON n.id = ul.news_id AND ul.email = #{email} " +
+            "WHERE n.id = #{id}")
+    NewsVO getByIdWithLikeStatus(Long id,String email);
+    @Insert("insert into news(email,username,title,content,image,category,created_time) values(#{email},#{username}  ,#{title} ,#{content} ,#{image} ,#{category} ,#{createdTime} )")
     Boolean InsertNew(NewsDTO newsDTO);
-    @Select("select * from news where user_id = #{userId} ")
-    List<News> getByAccount(String userId);
+    @Select("select * from news where email = #{email} ")
+    List<News> getByAccount(String email);
     @Delete("delete from news where id = #{id}")
     Boolean deleteNewsById(Long id);
 

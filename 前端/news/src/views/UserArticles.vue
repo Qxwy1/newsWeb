@@ -15,7 +15,7 @@
         <div class="empty-icon">📝</div>
         <h3>您还没有发布过文章</h3>
         <p>快去写第一篇文章吧！</p>
-        <router-link to="/write" class="write-btn">写文章</router-link>
+        <a href="javascript:void(0)" @click="goToWrite" class="write-btn">写文章</a>
       </div>
 
       <div v-else class="articles-list">
@@ -30,12 +30,12 @@
             <div class="article-actions" @click.stop>
               <button
                   class="like-btn"
-                  :class="{ 'liked': article.isLiked }"
+                  :class="{ 'liked': article.likeOrNot }"
                   @click="toggleLike(article)"
                   :disabled="!isAuthenticated || likeLoading"
               >
-                <span class="like-icon">{{ article.isLiked ? '❤️' : '🤍' }}</span>
-                {{ article.like_count || 0 }}
+                <span class="like-icon">{{ article.likeOrNot ? '❤️' : '🤍' }}</span>
+                {{ article.likeCount || 0 }}
                 <span v-if="likeLoading" class="loading-dots">...</span>
               </button>
               <button @click="editArticle(article.id)" class="action-btn edit-btn">编辑</button>
@@ -46,6 +46,7 @@
           <div class="article-meta">
             <span class="category">{{ article.category }}</span>
             <span class="time">{{ formatTime(article.createdTime) }}</span>
+            <span class="author">作者: {{ article.username || '未知' }}</span>
             <span class="status" :class="getStatusClass(article)">{{ getStatusText(article) }}</span>
           </div>
 
@@ -93,8 +94,9 @@ export default {
         if (result.code === 200) {
           this.articles = result.data.map(article => ({
             ...article,
-            like_count: article.like_count || 0,
-            isLiked: false
+            likeCount: article.likeCount || 0, // 修改为 likeCount
+            // 使用后端返回的 likeOrNot 字段
+            likeOrNot: article.likeOrNot || false
           }))
           console.log('用户文章加载成功:', this.articles)
         } else {
@@ -111,46 +113,41 @@ export default {
 
     async toggleLike(article) {
       if (!this.isAuthenticated) {
-        alert('请先登录')
-        this.$router.push('/login')
+        this.$toast('请先登录')
         return
       }
 
       this.likeLoading = true
       try {
-        // 构建点赞数据 - 使用正确的字段名匹配后端实体类
         const likeData = {
           newsId: article.id,
-          account: this.currentUser.account // 修正字段名：userAccount -> account
+          email: this.currentUser.email
         }
 
         console.log('发送点赞请求:', likeData)
 
         const result = await likeAPI.likeOrCancel(likeData)
         if (result.code === 200) {
-          // 根据后端返回的布尔值更新点赞状态
-          // true = 点赞成功，false = 取消点赞成功
-          const isLikedNow = result.data
-          console.log('后端返回的点赞状态:', isLikedNow)
+          const operationResult = result.data
+          console.log('后端返回的操作结果:', operationResult)
 
-          // 更新文章点赞状态
-          article.isLiked = isLikedNow
-
-          // 更新点赞数量
-          if (isLikedNow) {
-            // 点赞成功，点赞数+1
-            article.like_count = (article.like_count || 0) + 1
+          // 根据后端返回的布尔值显示相应提示
+          // true: 取消点赞, false: 点赞成功
+          if (operationResult) {
+            this.$toast('取消点赞成功')
           } else {
-            // 取消点赞成功，点赞数-1，但不能小于0
-            article.like_count = Math.max(0, (article.like_count || 1) - 1)
+            this.$toast('点赞成功')
           }
 
-          console.log('点赞操作成功，当前状态:', article.isLiked ? '已点赞' : '未点赞')
+          // 点赞成功后重新加载文章列表，刷新界面
+          await this.loadUserArticles()
         } else {
           console.error('点赞操作失败:', result.msg)
+          this.$toast('操作失败: ' + result.msg)
         }
       } catch (error) {
         console.error('点赞操作失败:', error)
+        this.$toast('操作失败，请重试')
       } finally {
         this.likeLoading = false
       }
@@ -167,24 +164,28 @@ export default {
     },
 
     async deleteArticle(id) {
-      if (!confirm('确定要删除这篇文章吗？此操作不可恢复。')) {
-        return
-      }
-
       try {
         console.log('删除文章，文章ID:', id)
         const result = await newsAPI.delete(id)
         if (result.code === 200) {
-          alert('文章删除成功')
+          this.$toast('文章删除成功')
           // 重新加载文章列表
           await this.loadUserArticles()
         } else {
-          alert(result.msg || '删除失败')
+          this.$toast(result.msg || '删除失败')
         }
       } catch (error) {
         console.error('删除文章失败:', error)
-        alert('删除失败: ' + error.message)
+        this.$toast('删除失败')
       }
+    },
+
+    goToWrite() {
+      if (!this.isAuthenticated) {
+        this.$toast('请先登录')
+        return
+      }
+      this.$router.push('/write')
     },
 
     formatTime(time) {
@@ -204,12 +205,10 @@ export default {
     },
 
     getStatusClass(article) {
-      // 可以根据文章状态返回不同的样式类
-      return 'published' // 默认都是已发布状态
+      return 'published'
     },
 
     getStatusText(article) {
-      // 可以根据文章状态返回不同的文本
       return '已发布'
     }
   }
@@ -295,6 +294,7 @@ export default {
   border-radius: 8px;
   font-weight: 600;
   transition: all 0.3s ease;
+  cursor: pointer;
 }
 
 .write-btn:hover {
@@ -316,13 +316,13 @@ export default {
   box-shadow: 0 4px 6px rgba(0,0,0,0.1);
   transition: all 0.3s ease;
   border-left: 4px solid #3498db;
-  cursor: pointer; /* 添加手型光标 */
+  cursor: pointer;
 }
 
 .article-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 15px rgba(0,0,0,0.15);
-  border-left-color: #e74c3c; /* 悬停时改变边框颜色 */
+  border-left-color: #e74c3c;
 }
 
 .article-header {
@@ -344,7 +344,7 @@ export default {
 }
 
 .article-card:hover .article-title {
-  color: #3498db; /* 悬停时标题变色 */
+  color: #3498db;
 }
 
 .article-actions {
@@ -401,6 +401,11 @@ export default {
 }
 
 .time {
+  color: #7f8c8d;
+  font-size: 0.9rem;
+}
+
+.author {
   color: #7f8c8d;
   font-size: 0.9rem;
 }

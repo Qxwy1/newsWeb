@@ -2,6 +2,7 @@ package org.example.newsweb.service;
 
 import org.example.newsweb.dto.NewsDTO;
 import org.example.newsweb.entity.News;
+import org.example.newsweb.vo.NewsVO;
 
 import java.util.List;
 
@@ -18,4 +19,6 @@ public interface NewsService {
     Boolean deleteNewsById(Long id);
 
     Boolean updateNews(Long id, NewsDTO newsDTO);
+
+    List<NewsVO> getAllWithLikeStatus(String email);
 }

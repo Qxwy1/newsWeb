@@ -19,7 +19,11 @@
           </div>
           <div class="meta-item">
             <span class="label">作者:</span>
-            <span class="author">{{ article.author || '未知' }}</span>
+            <span class="author">{{ article.username || article.author || '未知' }}</span>
+          </div>
+          <div class="meta-item">
+            <span class="label">总点赞数:</span>
+            <span class="like-count">{{ article.likeCount || 0 }}</span>
           </div>
         </div>
 
@@ -27,12 +31,12 @@
         <div class="like-section">
           <button
               class="like-btn"
-              :class="{ 'liked': article.isLiked }"
+              :class="{ 'liked': article.likeOrNot }"
               @click="toggleLike(article)"
               :disabled="!isAuthenticated || likeLoading"
           >
-            <span class="like-icon">{{ article.isLiked ? '❤️' : '🤍' }}</span>
-            {{ article.isLiked ? '已点赞' : '点赞' }} ({{ article.like_count || 0 }})
+            <span class="like-icon">{{ article.likeOrNot ? '❤️' : '🤍' }}</span>
+            {{ article.likeOrNot ? '已点赞' : '点赞' }}
             <span v-if="likeLoading" class="loading-dots">...</span>
           </button>
         </div>
@@ -96,14 +100,17 @@ export default {
         const articleId = this.$route.params.id
         console.log('开始加载文章详情，ID:', articleId)
 
+        // 获取当前用户邮箱
+        const email = this.isAuthenticated ? (this.currentUser.email || this.currentUser.account) : ''
+
         const result = await newsAPI.getById(articleId)
         console.log('文章详情接口响应:', result)
 
         if (result.code === 200 && result.data) {
           this.article = {
             ...result.data,
-            like_count: result.data.like_count || 0,
-            isLiked: false
+            likeCount: result.data.likeCount || 0, // 修改为 likeCount
+            likeOrNot: result.data.likeOrNot || false
           }
           console.log('文章数据加载成功:', this.article)
         } else {
@@ -120,48 +127,42 @@ export default {
 
     async toggleLike(article) {
       if (!this.isAuthenticated) {
-        alert('请先登录')
-        this.$router.push('/login')
+        this.$toast('请先登录')
         return
       }
 
       this.likeLoading = true
       try {
-        // 构建点赞数据 - 使用正确的字段名匹配后端实体类
+        // 构建点赞数据
         const likeData = {
           newsId: article.id,
-          account: this.currentUser.account // 修正字段名：userAccount -> account
+          email: this.currentUser.email
         }
 
         console.log('发送点赞请求:', likeData)
 
         const result = await likeAPI.likeOrCancel(likeData)
         if (result.code === 200) {
-          // 根据后端返回的布尔值更新点赞状态
-          // true = 点赞成功，false = 取消点赞成功
-          const isLikedNow = result.data
-          console.log('后端返回的点赞状态:', isLikedNow)
+          const operationResult = result.data
+          console.log('后端返回的操作结果:', operationResult)
 
-          // 更新文章点赞状态
-          article.isLiked = isLikedNow
-
-          // 更新点赞数量
-          if (isLikedNow) {
-            // 点赞成功，点赞数+1
-            article.like_count = (article.like_count || 0) + 1
+          // 根据后端返回的布尔值显示相应提示
+          // true: 取消点赞, false: 点赞成功
+          if (operationResult) {
+            this.$toast('取消点赞成功')
           } else {
-            // 取消点赞成功，点赞数-1，但不能小于0
-            article.like_count = Math.max(0, (article.like_count || 1) - 1)
+            this.$toast('点赞成功')
           }
 
-          console.log('点赞操作成功，当前状态:', article.isLiked ? '已点赞' : '未点赞')
+          // 重新加载文章详情，刷新点赞数和点赞状态
+          await this.loadArticle()
         } else {
           console.error('点赞操作失败:', result.msg)
-          alert('操作失败: ' + result.msg)
+          this.$toast('操作失败: ' + result.msg)
         }
       } catch (error) {
         console.error('点赞操作失败:', error)
-        alert('操作失败，请重试')
+        this.$toast('操作失败，请重试')
       } finally {
         this.likeLoading = false
       }
@@ -189,20 +190,18 @@ export default {
     },
 
     async deleteArticle() {
-      if (confirm('确定要删除这篇文章吗？此操作不可恢复。')) {
-        try {
-          await newsAPI.delete(this.article.id)
-          alert('文章删除成功')
-          this.$router.push('/')
-        } catch (error) {
-          alert('删除失败: ' + error.message)
-        }
+      try {
+        await newsAPI.delete(this.article.id)
+        this.$toast('文章删除成功')
+        this.$router.push('/')
+      } catch (error) {
+        this.$toast('删除失败')
       }
     }
   },
   watch: {
     '$route.params.id': {
-      handler: function(newId) {
+      handler: function (newId) {
         if (newId) {
           this.loadArticle()
         }
@@ -237,14 +236,18 @@ export default {
 }
 
 @keyframes spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
 }
 
 .article-content {
   background: white;
   border-radius: 12px;
-  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
   overflow: hidden;
 }
 
@@ -287,7 +290,7 @@ export default {
   font-size: 0.9rem;
 }
 
-.time, .author {
+.time, .author, .like-count {
   color: #2c3e50;
   font-weight: 500;
 }
@@ -337,8 +340,12 @@ export default {
 }
 
 @keyframes pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
 }
 
 .article-actions {
@@ -387,7 +394,7 @@ export default {
   max-width: 100%;
   max-height: 400px;
   border-radius: 8px;
-  box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
 }
 
 .article-body {
@@ -424,7 +431,7 @@ export default {
   padding: 4rem 2rem;
   background: white;
   border-radius: 12px;
-  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
 }
 
 .error h2 {

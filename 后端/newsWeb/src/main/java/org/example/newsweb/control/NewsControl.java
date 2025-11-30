@@ -8,6 +8,7 @@ import org.example.newsweb.entity.News;
 import org.example.newsweb.result.Result;
 import org.example.newsweb.service.ServeImpl.NewsServiceImpl;
 import org.example.newsweb.util.ThreadLocalUtil;
+import org.example.newsweb.vo.NewsVO;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,18 +25,36 @@ public class NewsControl {
      * 获取所有文章
      * @return
      */
+//    @GetMapping
+//    public Result<List<News>> getNewsAll(){
+//        log.info("获取所有文章");
+//        List<News> list = newsService.getNewsAll();
+//        return Result.success(list);
+//    }
+
+    /**
+     * 获取所有文章并且获取点赞数和用户是否点赞
+     * @param email
+     * @return
+     */
     @GetMapping
-    public Result<List<News>> getNewsAll(){
+    public Result<List<NewsVO>> getAllWithLikeStatus(String email){
         log.info("获取所有文章");
-        List<News> list = newsService.getNewsAll();
+        List<NewsVO> list = newsService.getAllWithLikeStatus(email);
+        log.info("文章信息：{}",list);
         return Result.success(list);
     }
-
     /**
      * 根据id获取文章内容
      * @param id
      * @return
      */
+//    @GetMapping("/{id}")
+//    public Result<News> getById(@PathVariable Long id){
+//        log.info("根据id获取文章：{}", id);
+//        News news = newsService.getById(id);
+//        return Result.success(news);
+//    }
     @GetMapping("/{id}")
     public Result<News> getById(@PathVariable Long id){
         log.info("根据id获取文章：{}", id);
@@ -66,9 +85,9 @@ public class NewsControl {
     public Result<List<News>> getNewsByUser(){
 
         Map<String,Object> claims = ThreadLocalUtil.get();
-        String userId = (String) claims.get("account");
-        log.info("获取用户自己发表的文章；{}", userId);
-        List<News> list = newsService.getByAccount(userId);
+        String email = (String) claims.get("email");
+        log.info("获取用户自己发表的文章；{}", email);
+        List<News> list = newsService.getByAccount(email);
         return Result.success(list);
     }
 

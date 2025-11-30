@@ -6,15 +6,15 @@ import java.time.LocalDateTime;
 @Data
 public class News {
     private Long id;
-    private Long userId;
+    private String  email;
     private String title;
-
+    private String username;
     private String content;
     private String image;
     private String category;
 
     private LocalDateTime createdTime;
 
-    private int like_count;
+    private int likeCount;
 
 }

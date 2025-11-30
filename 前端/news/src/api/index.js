@@ -46,7 +46,8 @@ export const userAPI = {
 }
 
 export const newsAPI = {
-    getAll: () => api.get('/news'),
+    // 修改 getAll 方法，支持传递 email 参数
+    getAll: (email = '') => api.get('/news', { params: { email } }),
     getById: (id) => api.get(`/news/${id}`),
     create: (data) => api.post('/news', data),
     update: (id, data) => api.put(`/news/${id}`, data),

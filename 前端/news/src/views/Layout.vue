@@ -9,23 +9,20 @@
           <router-link to="/" class="nav-link" exact-active-class="active">
             <span class="nav-icon">🏠</span>首页
           </router-link>
-          <router-link v-if="isAuthenticated" to="/write" class="nav-link" active-class="active">
+          <a href="javascript:void(0)" class="nav-link" @click="handleWriteArticle">
             <span class="nav-icon">✏️</span>写文章
-          </router-link>
-          <router-link v-if="isAuthenticated" to="/my-articles" class="nav-link" active-class="active">
+          </a>
+          <a href="javascript:void(0)" class="nav-link" @click="handleMyArticles">
             <span class="nav-icon">📝</span>我的发布
-          </router-link>
-          <router-link v-if="isAuthenticated" to="/profile" class="nav-link" active-class="active">
+          </a>
+          <a href="javascript:void(0)" class="nav-link" @click="handleProfile">
             <span class="nav-icon">👤</span>个人中心
-          </router-link>
-          <router-link v-if="!isAuthenticated" to="/login" class="nav-link" active-class="active">
+          </a>
+          <a v-if="!isAuthenticated" href="javascript:void(0)" class="nav-link" @click="goToLogin">
             <span class="nav-icon">🔑</span>登录
-          </router-link>
-          <router-link v-if="!isAuthenticated" to="/register" class="nav-link" active-class="active">
-            <span class="nav-icon">📝</span>注册
-          </router-link>
-          <button v-if="isAuthenticated" @click="handleLogout" class="logout-btn">
-            <span class="nav-icon">🚪</span>退出
+          </a>
+          <button v-else @click="handleLogout" class="logout-btn">
+            <span class="nav-icon">🚪</span>退出登录
           </button>
         </div>
       </div>
@@ -46,11 +43,58 @@ export default {
   },
   methods: {
     ...mapActions(['logout']),
-    handleLogout() {
-      if (confirm('确定要退出登录吗？')) {
-        this.logout()
-        this.$router.push('/login')
+
+    handleWriteArticle() {
+      if (!this.isAuthenticated) {
+        this.$toast('请先登录')
+        return
       }
+      // 检查是否已经在写文章页面
+      if (this.$route.path === '/write') {
+        return
+      }
+      this.$router.push('/write')
+    },
+
+    handleMyArticles() {
+      if (!this.isAuthenticated) {
+        this.$toast('请先登录')
+        return
+      }
+      // 检查是否已经在我的发布页面
+      if (this.$route.path === '/my-articles') {
+        return
+      }
+      this.$router.push('/my-articles')
+    },
+
+    handleProfile() {
+      if (!this.isAuthenticated) {
+        this.$toast('请先登录')
+        return
+      }
+      // 检查是否已经在个人中心页面
+      if (this.$route.path === '/profile') {
+        return
+      }
+      this.$router.push('/profile')
+    },
+
+    goToLogin() {
+      // 检查是否已经在登录页面
+      if (this.$route.path === '/login') {
+        return
+      }
+      this.$router.push('/login')
+    },
+
+    handleLogout() {
+      this.logout()
+      this.$toast('已退出登录')
+      // 退出后刷新页面回到首页
+      setTimeout(() => {
+        window.location.reload()
+      }, 1000)
     }
   }
 }
@@ -108,6 +152,7 @@ export default {
   font-weight: 500;
   position: relative;
   overflow: hidden;
+  cursor: pointer;
 }
 
 .nav-link::before {

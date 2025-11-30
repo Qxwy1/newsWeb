@@ -79,6 +79,7 @@
 
 <script>
 import { newsAPI, uploadAPI } from '@/api'
+import { mapGetters } from 'vuex'
 
 export default {
   name: 'WriteArticle',
@@ -88,22 +89,34 @@ export default {
         title: '',
         content: '',
         category: '',
-        image: ''
+        image: '',
+        email: ''
       },
       submitting: false
+    }
+  },
+  computed: {
+    ...mapGetters(['currentUser', 'isAuthenticated'])
+  },
+  mounted() {
+    if (this.isAuthenticated && this.currentUser) {
+      this.form.email = this.currentUser.email || this.currentUser.account
+      console.log('设置用户 email:', this.form.email)
+    } else {
+      console.warn('用户未登录，无法获取 email')
+      this.$router.push('/')
     }
   },
   methods: {
     async handleImageUpload(event) {
       const file = event.target.files[0]
       if (file) {
-        // 检查文件类型和大小
         if (!file.type.startsWith('image/')) {
-          alert('请上传图片文件')
+          this.$toast('请上传图片文件')
           return
         }
-        if (file.size > 5 * 1024 * 1024) { // 5MB
-          alert('图片大小不能超过5MB')
+        if (file.size > 5 * 1024 * 1024) {
+          this.$toast('图片大小不能超过5MB')
           return
         }
 
@@ -111,9 +124,10 @@ export default {
           const result = await uploadAPI.uploadImage(file)
           if (result.code === 200) {
             this.form.image = result.data
+            this.$toast('图片上传成功')
           }
         } catch (error) {
-          alert('图片上传失败: ' + error.message)
+          this.$toast('图片上传失败')
         }
       }
     },
@@ -126,29 +140,38 @@ export default {
     async submitArticle() {
       if (this.submitting) return
 
-      // 表单验证
       if (!this.form.title.trim()) {
-        alert('请输入文章标题')
+        this.$toast('请输入文章标题')
         return
       }
       if (!this.form.category) {
-        alert('请选择文章分类')
+        this.$toast('请选择文章分类')
         return
       }
       if (!this.form.content.trim()) {
-        alert('请输入文章内容')
+        this.$toast('请输入文章内容')
+        return
+      }
+      if (!this.form.email) {
+        this.$toast('用户信息异常，请重新登录')
         return
       }
 
       this.submitting = true
 
       try {
-        await newsAPI.create(this.form)
-        alert('文章发布成功！')
-        this.$router.push('/')
+        console.log('提交的数据:', this.form)
+
+        const result = await newsAPI.create(this.form)
+        if (result.code === 200) {
+          this.$toast('文章发布成功！')
+          this.$router.push('/')
+        } else {
+          this.$toast(result.msg || '发布失败')
+        }
       } catch (error) {
-        console.error('发布失败:', error)
-        alert('发布失败: ' + error.message)
+        console.error('发布文章失败:', error)
+        this.$toast('发布失败')
       } finally {
         this.submitting = false
       }
@@ -156,9 +179,7 @@ export default {
 
     cancel() {
       if (this.form.title || this.form.content) {
-        if (confirm('确定要取消吗？未保存的内容将会丢失。')) {
-          this.$router.push('/')
-        }
+        this.$router.push('/')
       } else {
         this.$router.push('/')
       }
