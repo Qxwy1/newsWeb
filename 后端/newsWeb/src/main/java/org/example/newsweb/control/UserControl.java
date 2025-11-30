@@ -8,6 +8,7 @@ import org.example.newsweb.result.Result;
 import org.example.newsweb.service.ServeImpl.UserServiceImpl;
 import org.example.newsweb.util.MailUtil;
 import org.example.newsweb.util.Md5Util;
+import org.example.newsweb.util.ThreadLocalUtil;
 import org.example.newsweb.vo.UserVO;
 import org.springframework.beans.BeanUtils;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -51,6 +52,7 @@ public class UserControl {
                 claim.put("username", user.getUsername());
                 String token = getToken(claim);
                 log.info("生成的token:{}",token);
+                stringRedisTemplate.opsForValue().set("userToken:" + user.getEmail(),token,30L,TimeUnit.MINUTES);
                 return Result.success(token);
             }
             else {

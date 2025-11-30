@@ -1,8 +1,10 @@
 package org.example.newsweb.interceptors;
+import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.example.newsweb.util.ThreadLocalUtil;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
@@ -14,14 +16,17 @@ import static org.example.newsweb.util.JwtUtils.parseToken;
 @Component
 @Slf4j
 public class LoginInterceptor implements HandlerInterceptor {
+    @Resource
+    private StringRedisTemplate stringRedisTemplate;
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
         String token = request.getHeader("Authorization");
         log.info("token:{}",token);
-        if(token == null){
+        Map<String, Object> claims = parseToken(token);
+        String sToken = stringRedisTemplate.opsForValue().get("userToken:" + claims.get("email"));
+        if(token == null || sToken.isEmpty() || !token.equals(sToken)){
             return false;
         }
-        Map<String, Object> claims = parseToken(token);
         ThreadLocalUtil.set(claims);
         return true;
     }
