@@ -92,4 +92,9 @@ public class NewsServiceImpl implements NewsService {
     public List<NewsVO> getAllWithLikeStatus(String email) {
         return newsMapper.getAllWithLikeStatus(email);
     }
+
+    @Override
+    public List<NewsVO> getByTitle(String title) {
+        return newsMapper.getByTitle(title);
+    }
 }

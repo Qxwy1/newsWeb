@@ -21,4 +21,6 @@ public interface NewsService {
     Boolean updateNews(Long id, NewsDTO newsDTO);
 
     List<NewsVO> getAllWithLikeStatus(String email);
+
+    List<NewsVO> getByTitle(String title);
 }

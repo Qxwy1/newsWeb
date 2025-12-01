@@ -43,4 +43,11 @@ public interface NewsMapper {
     void deleteLike(Long newsId);
     @Update("update news set like_count = like_count +1 where id = #{newsId} ")
     void addLike(Long newsId);
+
+    @Select("SELECT n.*, " +
+            "CASE WHEN ul.email IS NOT NULL THEN TRUE ELSE FALSE END as likeOrNot " +
+            "FROM news n " +
+            "LEFT JOIN user_likes ul ON n.id = ul.news_id AND ul.email = #{email} " +
+            "WHERE n.title LIKE CONCAT('%', #{title}, '%')")
+    List<NewsVO> getByTitle(String title);
 }

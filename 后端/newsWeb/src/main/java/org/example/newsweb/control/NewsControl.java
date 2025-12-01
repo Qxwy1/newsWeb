@@ -22,15 +22,15 @@ public class NewsControl {
     private NewsServiceImpl newsService;
 
     /**
-     * 获取所有文章
+     * 获取所有文章当未登录的时候
      * @return
      */
-//    @GetMapping
-//    public Result<List<News>> getNewsAll(){
-//        log.info("获取所有文章");
-//        List<News> list = newsService.getNewsAll();
-//        return Result.success(list);
-//    }
+    @GetMapping("/noLogin")
+    public Result<List<News>> getNewsAll(){
+        log.info("获取所有文章");
+        List<News> list = newsService.getNewsAll();
+        return Result.success(list);
+    }
 
     /**
      * 获取所有文章并且获取点赞数和用户是否点赞
@@ -120,5 +120,13 @@ public class NewsControl {
             return Result.success();
         }
         return Result.error("更新失败");
+    }
+
+
+    @GetMapping("/{title}")
+    public Result<List<NewsVO>> getByTitle(@PathVariable String title){
+        log.info("根据文章名称获取文章：{}",title);
+         List<NewsVO> list = newsService.getByTitle(title);
+         return Result.success(list);
     }
 }

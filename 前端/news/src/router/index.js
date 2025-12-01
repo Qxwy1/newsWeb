@@ -44,6 +44,7 @@ const router = new Router({
                     name: 'ArticleDetail',
                     component: () => import('@/views/ArticleDetail.vue')
                 },
+                // 以下页面需要登录才能访问
                 {
                     path: '/profile',
                     name: 'Profile',
@@ -69,6 +70,10 @@ const router = new Router({
                     meta: { requiresAuth: true }
                 }
             ]
+        },
+        {
+            path: '*',
+            redirect: '/'
         }
     ]
 })
@@ -77,11 +82,11 @@ const router = new Router({
 router.beforeEach((to, from, next) => {
     const isAuthenticated = localStorage.getItem('token')
 
+    // 只对需要认证的路由进行检查
     if (to.matched.some(record => record.meta.requiresAuth)) {
         if (!isAuthenticated) {
-            // 显示自动消失的提示
             showToast('请先登录')
-            next('/')
+            next('/login')
         } else {
             next()
         }
@@ -98,8 +103,14 @@ router.beforeEach((to, from, next) => {
 
 // 自动消失的提示函数
 function showToast(message, duration = 2000) {
+    const existingToast = document.querySelector('.global-toast')
+    if (existingToast) {
+        document.body.removeChild(existingToast)
+    }
+
     const toast = document.createElement('div')
     toast.textContent = message
+    toast.className = 'global-toast'
     toast.style.cssText = `
         position: fixed;
         top: 50%;
@@ -113,12 +124,28 @@ function showToast(message, duration = 2000) {
         font-size: 14px;
         max-width: 80%;
         text-align: center;
+        animation: fadeInOut 0.3s ease;
     `
+
+    const style = document.createElement('style')
+    style.textContent = `
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translate(-50%, -60%); }
+            100% { opacity: 1; transform: translate(-50%, -50%); }
+        }
+    `
+    document.head.appendChild(style)
+
     document.body.appendChild(toast)
 
     setTimeout(() => {
         if (document.body.contains(toast)) {
-            document.body.removeChild(toast)
+            toast.style.animation = 'fadeInOut 0.3s ease reverse'
+            setTimeout(() => {
+                if (document.body.contains(toast)) {
+                    document.body.removeChild(toast)
+                }
+            }, 300)
         }
     }, duration)
 }
