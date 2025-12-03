@@ -17,7 +17,7 @@ spring:
     host: smtp.qq.com
     port: 465
     username: 1070874497@qq.com
-    password: qpkpxplcxownbbbi
+    password: uqubninhxowobfcc
     default-encoding: utf-8
     protocol: smtps
     properties:
