@@ -11,4 +11,8 @@ public interface CommentService {
     List<CommentVO> getOneListComments(Long newsId);
 
     List<CommentVO> getTwoComments(CommentVO commentVO);
+
+    List<CommentVO> getChild(CommentVO commentVO);
+
+    void deleteByCommentId(Long commentId);
 }

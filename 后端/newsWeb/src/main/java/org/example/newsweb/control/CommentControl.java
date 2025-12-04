@@ -2,6 +2,7 @@ package org.example.newsweb.control;
 
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.ibatis.annotations.Delete;
 import org.example.newsweb.dto.CommentDTO;
 import org.example.newsweb.result.Result;
 import org.example.newsweb.service.ServeImpl.CommentServiceImpl;
@@ -28,12 +29,26 @@ public class CommentControl {
     public Result<List<CommentVO>> getComment(@PathVariable Long newsId){
       List<CommentVO> list =  commentService.getOneListComments(newsId);
       log.info("一级评论：{}", list);
-      for(CommentVO commentVO : list){
-          List<CommentVO> list2=commentService.getTwoComments(commentVO);
-          commentVO.setReplies(list2);
-          log.info("二级评论：{}，{}",commentVO,list2);
-      }
+      setChild(list);
+      log.info("所有评论：{}",list);
         return Result.success(list);
 
+    }
+
+    @DeleteMapping("/{commentId}")
+    public Result deleteByCommentId(@PathVariable Long commentId){
+        log.info("删除评论的id：{}",commentId);
+        commentService.deleteByCommentId(commentId);
+        return Result.success();
+    }
+    
+    private void setChild(List<CommentVO> list){
+        for(CommentVO commentVO : list){
+            List<CommentVO> child = commentService.getChild(commentVO);
+            if(!child.isEmpty()){
+                setChild(child);
+                commentVO.setReplies(child);
+            }
+        }
     }
 }

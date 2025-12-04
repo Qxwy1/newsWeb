@@ -1,5 +1,6 @@
 package org.example.newsweb.mapper;
 
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
@@ -19,4 +20,9 @@ public interface CommentMapper {
 
     @Select("select * from comments where parent_id = #{id} and news_id = #{newsId} and root_id = #{rootId} ")
     List<CommentVO> getTwoComments(CommentVO commentVO);
+    @Select("select * from comments where parent_id = #{id} ")
+    List<CommentVO> getChild(CommentVO commentVO);
+
+    @Delete("delete from comments where id = #{commentId} or parent_id = #{commentId}")
+    void deleteByCommentId(Long commentId);
 }

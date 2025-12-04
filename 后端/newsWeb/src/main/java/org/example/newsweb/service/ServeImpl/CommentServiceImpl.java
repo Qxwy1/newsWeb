@@ -34,4 +34,14 @@ public class CommentServiceImpl implements CommentService {
     public List<CommentVO> getTwoComments(CommentVO commentVO) {
         return commentMapper.getTwoComments(commentVO);
     }
+
+    @Override
+    public List<CommentVO> getChild(CommentVO commentVO) {
+        return commentMapper.getChild(commentVO);
+    }
+
+    @Override
+    public void deleteByCommentId(Long commentId) {
+        commentMapper.deleteByCommentId(commentId);
+    }
 }

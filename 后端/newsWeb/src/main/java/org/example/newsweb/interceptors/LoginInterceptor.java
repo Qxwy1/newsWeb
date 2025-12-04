@@ -10,6 +10,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 import org.springframework.web.servlet.ModelAndView;
 
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import static org.example.newsweb.util.JwtUtils.parseToken;
 
@@ -28,6 +29,7 @@ public class LoginInterceptor implements HandlerInterceptor {
             return false;
         }
         ThreadLocalUtil.set(claims);
+        stringRedisTemplate.opsForValue().set("userToken:" + claims.get("email"),token,30L, TimeUnit.MINUTES);
         return true;
     }
 
