@@ -1,28 +1,24 @@
 package org.example.newsweb.util;
 
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 
 import java.util.Random;
 
-/**
- * 产生验证码，并发送qq邮箱信件
- */
 @Component
 public class MailUtil {
     @Resource
     private JavaMailSender javaMailSender;
 
-    /**
-     * 产生验证码并且发送邮件
-     * @param account
-     * @return
-     */
+    @Value("${spring.mail.from}")
+    private String from;
+
     public String getMailCode(String account){
         SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom("1070874497@qq.com");
+        message.setFrom(from);
         message.setTo(account);
         message.setSubject("主题：注册验证码");
 

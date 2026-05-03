@@ -34,7 +34,6 @@ class LogAspect {
         //获取方法信息
         MethodSignature signature = (MethodSignature) joinPoint.getSignature();
         Method method = signature.getMethod();
-        String className = joinPoint.getTarget().getClass().getSimpleName();
         String methodName = method.getName();
 
         // 排除登录和注册方法和获取验证码 - 直接执行并返回结果
@@ -42,21 +41,21 @@ class LogAspect {
             return joinPoint.proceed(); // 直接返回执行结果
         }
 
-        //获取用户信息 - 添加空值检查
+        // 未登录用户不记录日志
         Map<String,Object> claims = ThreadLocalUtil.get();
-        String email = "unknown";
-        if (claims != null) {
-            email = (String) claims.get("email");
+        if (claims == null) {
+            return joinPoint.proceed();
         }
+        String email = (String) claims.get("email");
 
         SystemLog systemLog = new SystemLog();
         systemLog.setEmail(email);
-        systemLog.setMethod(methodName); // 确保SystemLog实体有method字段
+        systemLog.setMethod(methodName);
         systemLog.setCallTime(LocalDateTime.now());
 
         try {
-            Object result = joinPoint.proceed(); // 执行目标方法并获取结果
-            return result; // 返回目标方法的执行结果
+            Object result = joinPoint.proceed();
+            return result;
         } finally {
             systemLogService.InsertLog(systemLog);
         }

@@ -1,0 +1,23 @@
+# 日志文件
+*.log
+
+# 上传图片目录
+上传图片/
+
+# 前端编译输出
+前端/dist/
+前端/node_modules/
+
+# IDE
+.idea/
+*.iml
+*.iws
+*.ipr
+
+# 构建输出
+**/target/
+**/build/
+
+# 系统文件
+.DS_Store
+Thumbs.db

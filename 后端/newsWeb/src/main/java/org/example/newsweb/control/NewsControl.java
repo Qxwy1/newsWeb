@@ -2,7 +2,6 @@ package org.example.newsweb.control;
 
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.ibatis.annotations.Delete;
 import org.example.newsweb.dto.NewsDTO;
 import org.example.newsweb.entity.News;
 import org.example.newsweb.result.Result;
@@ -21,112 +20,91 @@ public class NewsControl {
     @Resource
     private NewsServiceImpl newsService;
 
-    /**
-     * 获取所有文章当未登录的时候
-     * @return
-     */
     @GetMapping("/noLogin")
-    public Result<List<News>> getNewsAll(){
-        log.info("获取所有文章");
-        List<News> list = newsService.getNewsAll();
-        return Result.success(list);
+    public Result<Map<String, Object>> getNewsAll(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        log.info("获取所有文章 page={} size={}", page, pageSize);
+        return Result.success(newsService.getNewsAll(page, pageSize));
     }
 
-    /**
-     * 获取所有文章并且获取点赞数和用户是否点赞
-     * @param email
-     * @return
-     */
     @GetMapping
-    public Result<List<NewsVO>> getAllWithLikeStatus(String email){
-        log.info("获取所有文章");
-        List<NewsVO> list = newsService.getAllWithLikeStatus(email);
-        log.info("文章信息：{}",list);
-        return Result.success(list);
+    public Result<Map<String, Object>> getAllWithLikeStatus(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        Map<String, Object> claims = ThreadLocalUtil.get();
+        String email = (String) claims.get("email");
+        log.info("获取文章及点赞状态 page={} size={}", page, pageSize);
+        return Result.success(newsService.getAllWithLikeStatus(email, page, pageSize));
     }
-    /**
-     * 根据id获取文章内容
-     * @param id
-     * @return
-     */
-//    @GetMapping("/{id}")
-//    public Result<News> getById(@PathVariable Long id){
-//        log.info("根据id获取文章：{}", id);
-//        News news = newsService.getById(id);
-//        return Result.success(news);
-//    }
+
     @GetMapping("/{id}")
-    public Result<News> getById(@PathVariable Long id){
+    public Result<News> getById(@PathVariable Long id) {
         log.info("根据id获取文章：{}", id);
         News news = newsService.getById(id);
+        if (news == null) {
+            return Result.error("文章不存在");
+        }
         return Result.success(news);
     }
 
-    /**
-     * 新增文章
-     * @param newsDTO
-     * @return
-     */
     @PostMapping
-    public Result InsertNew(@RequestBody NewsDTO newsDTO){
+    public Result InsertNew(@RequestBody NewsDTO newsDTO) {
         log.info("插入新文章：{}", newsDTO);
-        Boolean flag =  newsService.InsertNew(newsDTO);
-        if(flag){
+        if (newsDTO.getTitle() == null || newsDTO.getTitle().trim().isEmpty()) {
+            return Result.error("标题不能为空");
+        }
+        if (newsDTO.getContent() == null || newsDTO.getContent().trim().isEmpty()) {
+            return Result.error("内容不能为空");
+        }
+        Boolean flag = newsService.InsertNew(newsDTO);
+        if (flag) {
             return Result.success();
         }
         return Result.error("插入失败");
     }
 
-    /**
-     * 查看用户自己发布的文章
-     * @return
-     */
     @GetMapping("/user")
-    public Result<List<News>> getNewsByUser(){
-
-        Map<String,Object> claims = ThreadLocalUtil.get();
+    public Result<List<News>> getNewsByUser() {
+        Map<String, Object> claims = ThreadLocalUtil.get();
         String email = (String) claims.get("email");
-        log.info("获取用户自己发表的文章；{}", email);
+        log.info("获取用户自己发表的文章：{}", email);
         List<News> list = newsService.getByAccount(email);
         return Result.success(list);
     }
 
-    /**
-     * 根据文章id删除文章
-     * @param id
-     * @return
-     */
     @DeleteMapping("/{id}")
-    public Result deleteNewsById(@PathVariable Long id){
-        log.info("删除文章id：{}", id);
-        Boolean flag = newsService.deleteNewsById(id);
-        if(flag){
+    public Result deleteNewsById(@PathVariable Long id) {
+        Map<String, Object> claims = ThreadLocalUtil.get();
+        String email = (String) claims.get("email");
+        log.info("删除文章id：{}，操作用户：{}", id, email);
+        Boolean flag = newsService.deleteNewsById(id, email);
+        if (flag) {
             return Result.success();
         }
-        return Result.error("删除失败");
+        return Result.error("删除失败：文章不存在或无权操作");
     }
 
-    /**
-     * 根据id修改文章
-     * @param id
-     * @param newsDTO
-     * @return
-     */
     @PutMapping("/{id}")
-    public Result updateNews(@PathVariable Long id ,@RequestBody NewsDTO newsDTO){
-        log.info("修改文章：{}", newsDTO);
-        Boolean flag = newsService.updateNews(id,newsDTO);
-        if(flag){
+    public Result updateNews(@PathVariable Long id, @RequestBody NewsDTO newsDTO) {
+        Map<String, Object> claims = ThreadLocalUtil.get();
+        String email = (String) claims.get("email");
+        log.info("修改文章id：{}，操作用户：{}", id, email);
+        Boolean flag = newsService.updateNews(id, newsDTO, email);
+        if (flag) {
             return Result.success();
         }
-        return Result.error("更新失败");
+        return Result.error("更新失败：文章不存在或无权操作");
     }
 
-
-    @GetMapping("/{title}")
-    public Result<List<NewsVO>> getByTitle(@PathVariable String title){
-        log.info("根据文章名称获取文章：{}",title);
-         List<NewsVO> list = newsService.getByTitle(title);
-         return Result.success(list);
+    @GetMapping("/search/{title}")
+    public Result<Map<String, Object>> getByTitle(
+            @PathVariable String title,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        Map<String, Object> claims = ThreadLocalUtil.get();
+        String email = (String) claims.get("email");
+        log.info("搜索文章：{} page={} size={}", title, page, pageSize);
+        return Result.success(newsService.getByTitle(title, email, page, pageSize));
     }
 }

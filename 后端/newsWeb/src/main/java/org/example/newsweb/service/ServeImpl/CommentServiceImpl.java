@@ -20,8 +20,8 @@ public class CommentServiceImpl implements CommentService {
     @Override
     public void addComment(CommentDTO commentDTO) {
         Comment comment = new Comment();
-        BeanUtils.copyProperties(commentDTO,comment);
-        comment.setCreateTime(LocalDateTime.now());
+        BeanUtils.copyProperties(commentDTO, comment);
+        comment.setCreatedTime(LocalDateTime.now());
         commentMapper.addComment(comment);
     }
 
@@ -38,6 +38,11 @@ public class CommentServiceImpl implements CommentService {
     @Override
     public List<CommentVO> getChild(CommentVO commentVO) {
         return commentMapper.getChild(commentVO);
+    }
+
+    @Override
+    public Comment getById(Long id) {
+        return commentMapper.getById(id);
     }
 
     @Override

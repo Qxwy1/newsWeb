@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class RedissonConfig {
 
+    /* 预留：RedissonClient用于分布式锁等高级Redis操作，当前业务使用StringRedisTemplate即够用 */
     @Bean
     public RedissonClient redissonClient(){
         //配置

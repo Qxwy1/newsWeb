@@ -14,7 +14,7 @@ public class CommentVO {
     private Long parentId;
     private Long rootId;
     private String content;
-    private LocalDateTime createTime;
+    private LocalDateTime createdTime;
     private int likeCount;
     private Boolean status;
     private String username;

@@ -2,24 +2,28 @@ package org.example.newsweb.util;
 
 import com.auth0.jwt.JWT;
 import com.auth0.jwt.algorithms.Algorithm;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Component;
 
 import java.util.Date;
 import java.util.Map;
 
+@Component
 public class JwtUtils {
 
-    private static final String KEY = "new";
+    private static String KEY;
 
-    //接收业务数据并生成token返回
+    @Value("${jwt.secret}")
+    public void setKey(String key) {
+        JwtUtils.KEY = key;
+    }
+
     public static String getToken(Map<String, Object> claims){
         return JWT.create()
                 .withClaim("claims",claims)
                 .withExpiresAt(new Date(System.currentTimeMillis() + 1000 * 60 * 60))
                 .sign(Algorithm.HMAC256(KEY));
-
     }
-
-    //接收token,验证token，返回数据
 
     public static Map<String, Object> parseToken(String token){
         return JWT.require(Algorithm.HMAC256(KEY))

@@ -18,9 +18,9 @@ public class NewsLikeServiceImpl implements NewsLikeService {
     private NewsMapper newsMapper;
 
     /**
-     * 根据用户账号还有文章id点赞或者删除点赞记录,点赞前端和后端逻辑还存在一定问题
-     * @param userLikes
-     * @return
+     * 点赞/取消点赞
+     * 注意返回值语义：true=已取消点赞(当前未点赞), false=已添加点赞(当前已点赞)
+     * 前端需根据返回值更新UI状态
      */
     @Override
     @Transactional

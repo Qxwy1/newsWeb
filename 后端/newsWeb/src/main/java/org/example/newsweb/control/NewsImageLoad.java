@@ -21,7 +21,6 @@ public class NewsImageLoad {
     public Result<String> uploadImage(@RequestParam("file") MultipartFile file){
         try{
             String imagePath = fileUploadService.uploadImage(file);
-            System.out.print(imagePath);
             return Result.success(imagePath);
         } catch (IllegalArgumentException e) {
             return Result.error(e.getMessage());

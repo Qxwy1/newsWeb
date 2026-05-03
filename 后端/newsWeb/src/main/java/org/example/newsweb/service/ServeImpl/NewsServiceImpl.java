@@ -11,6 +11,8 @@ import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -20,81 +22,74 @@ public class NewsServiceImpl implements NewsService {
     @Resource
     private NewsMapper newsMapper;
 
-    /**
-     * 获取所有文章
-     * @return
-     */
     @Override
-    public List<News> getNewsAll() {
-
-        return newsMapper.getAll();
+    public Map<String, Object> getNewsAll(int page, int pageSize) {
+        int total = newsMapper.countAll();
+        int offset = (page - 1) * pageSize;
+        List<News> list = newsMapper.getAll(offset, pageSize);
+        /* SQL已按created_time desc排序，此处兜底 */
+        list.sort(Comparator.comparing(News::getCreatedTime, Comparator.nullsLast(Comparator.reverseOrder())));
+        Map<String, Object> result = new HashMap<>();
+        result.put("total", total);
+        result.put("list", list);
+        return result;
     }
 
-    /**
-     * 根据文章id获取文章
-     * @param id
-     * @return
-     */
     @Override
     public News getById(Long id) {
         return newsMapper.getById(id);
     }
 
-    /**
-     * 插入新文章
-     * @param newsDTO
-     * @return
-     */
     @Override
     public Boolean InsertNew(NewsDTO newsDTO) {
         newsDTO.setCreateTime(LocalDateTime.now());
-        Map<String,Object> claim = ThreadLocalUtil.get();
-        String username =(String)claim.get("username");
-        newsDTO.setUsername(username);
+        Map<String, Object> claim = ThreadLocalUtil.get();
+        newsDTO.setEmail((String) claim.get("email"));
+        newsDTO.setUsername((String) claim.get("username"));
         return newsMapper.InsertNew(newsDTO);
     }
 
-    /**
-     * 获取用户自己写的所有文章
-     * @param email
-     * @return
-     */
     @Override
     public List<News> getByAccount(String email) {
-        return newsMapper.getByAccount(email);
+        List<News> list = newsMapper.getByAccount(email);
+        list.sort(Comparator.comparing(News::getCreatedTime, Comparator.nullsLast(Comparator.reverseOrder())));
+        return list;
     }
 
-    /**
-     * 删除文章根据文章id
-     * @param id
-     * @return
-     */
     @Override
-    public Boolean deleteNewsById(Long id) {
-        return newsMapper.deleteNewsById(id);
+    public Boolean deleteNewsById(Long id, String email) {
+        return newsMapper.deleteNewsById(id, email);
     }
 
-    /**
-     * 修改文章根据id
-     * @param id
-     * @param newsDTO
-     * @return
-     */
     @Override
-    public Boolean updateNews(Long id, NewsDTO newsDTO) {
+    public Boolean updateNews(Long id, NewsDTO newsDTO, String email) {
         News news = new News();
-        BeanUtils.copyProperties(newsDTO,news);
+        BeanUtils.copyProperties(newsDTO, news);
         news.setId(id);
+        news.setEmail(email);
         return newsMapper.updateNews(news);
     }
 
     @Override
-    public List<NewsVO> getAllWithLikeStatus(String email) {
-        return newsMapper.getAllWithLikeStatus(email);
+    public Map<String, Object> getAllWithLikeStatus(String email, int page, int pageSize) {
+        int total = newsMapper.countAll();
+        int offset = (page - 1) * pageSize;
+        List<NewsVO> list = newsMapper.getAllWithLikeStatus(email, offset, pageSize);
+        list.sort(Comparator.comparing(NewsVO::getCreatedTime, Comparator.nullsLast(Comparator.reverseOrder())));
+        Map<String, Object> result = new HashMap<>();
+        result.put("total", total);
+        result.put("list", list);
+        return result;
     }
 
     @Override
-    public List<NewsVO> getByTitle(String title) {
-        return newsMapper.getByTitle(title);
+    public Map<String, Object> getByTitle(String title, String email, int page, int pageSize) {
+        int total = newsMapper.countByTitle(title);
+        int offset = (page - 1) * pageSize;
+        List<NewsVO> list = newsMapper.getByTitle(title, email, offset, pageSize);
+        Map<String, Object> result = new HashMap<>();
+        result.put("total", total);
+        result.put("list", list);
+        return result;
     }
 }
